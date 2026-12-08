@@ -31,6 +31,10 @@ def load_uac_data(path: str | Path) -> pd.DataFrame:
     if missing:
         raise ValueError(f"Source dataset is missing required columns: {missing}")
 
+    # The published CSV contains fully empty trailing rows. Ignore only rows
+    # that are empty across every source column; partially populated rows with
+    # missing dates remain validation errors.
+    raw = raw.dropna(how="all").copy()
     df = raw.rename(columns=REQUIRED_COLUMNS).copy()
     df["date"] = pd.to_datetime(df["date"], errors="coerce")
     invalid_dates = int(df["date"].isna().sum())
@@ -39,7 +43,12 @@ def load_uac_data(path: str | Path) -> pd.DataFrame:
 
     for column in COUNT_COLUMNS:
         cleaned = df[column].astype("string").str.replace(",", "", regex=False).str.strip()
-        df[column] = pd.to_numeric(cleaned, errors="coerce")
+        parsed = pd.to_numeric(cleaned, errors="coerce")
+        invalid_numeric = cleaned.notna() & cleaned.ne("") & parsed.isna()
+        if invalid_numeric.any():
+            examples = cleaned.loc[invalid_numeric].drop_duplicates().head(5).tolist()
+            raise ValueError(f"Column {column!r} contains invalid non-empty numeric values: {examples}")
+        df[column] = parsed
         negative_count = int((df[column] < 0).sum())
         if negative_count:
             raise ValueError(f"Column {column!r} contains {negative_count} negative counts")
