@@ -60,12 +60,16 @@ def load_uac_data(path: str | Path) -> pd.DataFrame:
     return df.sort_values("date").reset_index(drop=True)
 
 
-def complete_daily_calendar(df: pd.DataFrame) -> pd.DataFrame:
-    """Return a daily-indexed view; unreported dates remain NaN, never zero."""
-    if df.empty:
+def complete_daily_calendar(df: pd.DataFrame, start=None, end=None) -> pd.DataFrame:
+    """Return a daily-indexed view over optional bounds; gaps remain NaN, never zero."""
+    if df.empty and (start is None or end is None):
         return df.copy()
-    indexed = df.set_index("date").sort_index()
-    calendar = pd.date_range(indexed.index.min(), indexed.index.max(), freq="D", name="date")
+    indexed = df.set_index("date").sort_index() if not df.empty else df.set_index("date")
+    calendar_start = pd.Timestamp(start).normalize() if start is not None else indexed.index.min().normalize()
+    calendar_end = pd.Timestamp(end).normalize() if end is not None else indexed.index.max().normalize()
+    if calendar_start > calendar_end:
+        raise ValueError("Calendar start date must not be after end date")
+    calendar = pd.date_range(calendar_start, calendar_end, freq="D", name="date")
     return indexed.reindex(calendar).rename_axis("date").reset_index()
 
 
