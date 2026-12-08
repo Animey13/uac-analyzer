@@ -29,4 +29,4 @@ Counts are parsed as numeric values after removing thousands separators. Missing
 
 ## Derived files
 
-cleaned_uac.csv, uac_with_kpis.csv, anomalies.csv, monthly_trends.csv, and top_bottleneck_periods.csv are historical derived artifacts. Their full reproducible generation pipeline is not currently available in the reviewed repository. Do not treat them as canonical until their transformations and formulas have been independently reproduced and validated. top_bottleneck_periods.csv is currently empty.
+Historical files such as cleaned_uac.csv, uac_with_kpis.csv, anomalies.csv, and monthly_trends.csv are retained as legacy artifacts and are not inputs to the current dashboard or analytics pipeline. Their original transformations have not been independently reproduced, so do not use them as validated outputs. The reproducible builder now writes fresh monthly_summary.csv and anomaly_candidates.csv files to reports/generated/ when `python scripts/build_analytics.py` is run. These outputs are intentionally ignored by Git so they can be regenerated from the canonical source.
