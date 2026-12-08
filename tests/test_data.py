@@ -58,3 +58,18 @@ def test_calendar_gaps_remain_missing_not_zero():
     result = complete_daily_calendar(df)
     assert len(result) == 3
     assert pd.isna(result.loc[1, "apprehended"])
+
+
+def test_fully_empty_rows_are_ignored(tmp_path):
+    valid = ["January 1, 2024", 1, 2, 1, "10", 0]
+    empty = [None, None, None, None, None, None]
+    path = write_source(tmp_path, [valid, empty, empty])
+    result = load_uac_data(path)
+    assert len(result) == 1
+    assert result.loc[0, "apprehended"] == 1
+
+
+def test_invalid_nonempty_numeric_values_fail_loudly(tmp_path):
+    path = write_source(tmp_path, [["January 1, 2024", "not-a-count", 2, 1, "10", 0]])
+    with pytest.raises(ValueError, match="invalid non-empty numeric"):
+        load_uac_data(path)
