@@ -10,3 +10,6 @@ __pycache__/
 .pytest_cache/
 .ipynb_checkpoints/
 *.log
+
+# Reproducible analytics outputs (generated locally)
+reports/generated/
