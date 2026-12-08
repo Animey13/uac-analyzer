@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from src.data import load_uac_data, complete_daily_calendar, missing_numeric_counts
 from src.metrics import summarize_period
+from src.analytics import build_monthly_summary, detect_rolling_anomalies
 
 st.set_page_config(page_title="UAC Program Analytics", page_icon="🏛️", layout="wide")
 st.title("UAC Program Analytics")
@@ -60,6 +61,25 @@ st.subheader("Custody population snapshots")
 stock_data = selected.melt(id_vars="date", value_vars=["cbp_custody", "hhs_care"], var_name="measure", value_name="children")
 fig2 = px.line(stock_data, x="date", y="children", color="measure", markers=True, title="CBP custody and HHS care snapshots")
 st.plotly_chart(fig2, use_container_width=True)
+
+st.subheader("Monthly operational summary")
+monthly = build_monthly_summary(selected)
+monthly_chart = monthly.melt(id_vars="month", value_vars=["apprehended_total", "transferred_total", "discharged_total"], var_name="measure", value_name="reported_children")
+monthly_fig = px.bar(monthly_chart, x="month", y="reported_children", color="measure", barmode="group", title="Monthly flow totals on reported dates")
+st.plotly_chart(monthly_fig, use_container_width=True)
+st.caption("Monthly totals include reported observations only. Coverage columns show how many dates were actually reported.")
+st.dataframe(monthly, hide_index=True, use_container_width=True)
+
+st.subheader("Unusual-observation screening")
+st.caption("Candidates are flagged by a past-only rolling median/MAD screen over up to 30 prior reported observations. They require contextual review and are not proof of incidents.")
+with st.spinner("Screening observations against prior history..."):
+    all_candidates = detect_rolling_anomalies(df)
+candidates = all_candidates.loc[all_candidates["date"].dt.date.between(start, end)].copy() if not all_candidates.empty else all_candidates
+if candidates.empty:
+    st.info("No observations crossed the screening threshold in this selected period. This does not establish that all activity was normal.")
+else:
+    st.write(f"**{len(candidates):,} candidate observations** flagged for review.")
+    st.dataframe(candidates, hide_index=True, use_container_width=True)
 
 st.subheader("Reporting gaps")
 calendar = complete_daily_calendar(selected)
