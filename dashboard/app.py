@@ -1,110 +1,86 @@
-import streamlit as st
+"""Streamlit dashboard for aggregate UAC program reporting data."""
+from pathlib import Path
+import sys
 import pandas as pd
 import plotly.express as px
-import plotly.graph_objects as go
-import os
+import streamlit as st
 
-st.set_page_config(page_title="UAC Program Analytics Dashboard", layout="wide", page_icon="🏛️")
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from src.data import load_uac_data, complete_daily_calendar, missing_numeric_counts
+from src.metrics import summarize_period
+
+st.set_page_config(page_title="UAC Program Analytics", page_icon="🏛️", layout="wide")
+st.title("UAC Program Analytics")
+st.caption("Descriptive analysis of aggregate CBP and HHS reporting observations. This dashboard does not track individual children or cohorts.")
 
 @st.cache_data
-def load_data():
-    current_dir = os.path.dirname(os.path.abspath(__file__))
-    csv_path = os.path.join(current_dir, '../HHS_Unaccompanied_Alien_Children_Program.csv')
-    df = pd.read_csv(csv_path)
-    df['Date'] = pd.to_datetime(df['Date'])
+def get_data():
+    return load_uac_data(ROOT / "HHS_Unaccompanied_Alien_Children_Program.csv")
 
-    # Handle commas and conversion
-    if df['Children in HHS Care'].dtype == 'object':
-        df['Children in HHS Care'] = df['Children in HHS Care'].str.replace(',', '').astype(float)
+try:
+    df = get_data()
+except (FileNotFoundError, ValueError, KeyError) as exc:
+    st.error(f"Unable to load or validate the source dataset: {exc}")
+    st.stop()
 
-    df = df.dropna(subset=['Date']).sort_values('Date').reset_index(drop=True)
-    return df
+min_date, max_date = df.date.min().date(), df.date.max().date()
+date_range = st.sidebar.date_input("Reporting date range", value=(min_date, max_date), min_value=min_date, max_value=max_date)
+if not isinstance(date_range, (tuple, list)) or len(date_range) != 2:
+    st.info("Select both a start and end date to view the reporting period.")
+    st.stop()
+start, end = date_range
+if start > end:
+    st.error("The start date must not be after the end date.")
+    st.stop()
+selected = df.loc[df.date.dt.date.between(start, end)].copy()
+if selected.empty:
+    st.warning("No observations are available for the selected date range.")
+    st.stop()
 
-df = load_data()
+summary = summarize_period(selected)
+st.subheader("Observed reporting coverage")
+c1,c2,c3,c4 = st.columns(4)
+c1.metric("Reported observations", f"{summary['reporting_days']:,}")
+c2.metric("Calendar days in range", f"{summary['calendar_days']:,}")
+c3.metric("Unreported calendar days", f"{summary['missing_calendar_days']:,}")
+c4.metric("Apprehensions (reported days)", f"{summary['apprehended_sum']:,}")
+st.caption("Flow totals are sums across reported observations only; they are not estimates for dates with no report.")
+c1,c2,c3 = st.columns(3)
+c1.metric("Transfers (reported days)", f"{summary['transferred_sum']:,}")
+c2.metric("Discharges (reported days)", f"{summary['discharged_sum']:,}")
+c3.metric("Peak HHS care snapshot", f"{summary['peak_hhs_care']:,.0f}" if summary["peak_hhs_care"] is not None else "N/A")
 
-st.title("UAC Program Analytics Dashboard")
-st.markdown("This dashboard visualizes data from the HHS Unaccompanied Alien Children Program.")
+st.subheader("Reported daily measures")
+chart_data = selected.melt(id_vars="date", value_vars=["apprehended", "transferred", "discharged"], var_name="measure", value_name="children")
+fig = px.line(chart_data, x="date", y="children", color="measure", markers=True, title="Daily flows on reported dates")
+st.plotly_chart(fig, use_container_width=True)
 
-# Sidebar Filters
-st.sidebar.header("Filters")
-min_date = df['Date'].min().date()
-max_date = df['Date'].max().date()
+st.subheader("Custody population snapshots")
+stock_data = selected.melt(id_vars="date", value_vars=["cbp_custody", "hhs_care"], var_name="measure", value_name="children")
+fig2 = px.line(stock_data, x="date", y="children", color="measure", markers=True, title="CBP custody and HHS care snapshots")
+st.plotly_chart(fig2, use_container_width=True)
 
-date_range = st.sidebar.date_input(
-    "Date Range",
-    [min_date, max_date],
-    min_value=min_date,
-    max_value=max_date
-)
+st.subheader("Reporting gaps")
+calendar = complete_daily_calendar(selected)
+gaps = calendar.loc[calendar["apprehended"].isna(), ["date"]]
+st.write(f"There are **{len(gaps):,}** unreported calendar dates in the selected range. Missing observations are retained as missing; they are not treated as zero activity.")
+if not gaps.empty:
+    st.dataframe(gaps, hide_index=True, use_container_width=True)
 
-if len(date_range) == 2:
-    start_date, end_date = date_range
-    mask = (df['Date'].dt.date >= start_date) & (df['Date'].dt.date <= end_date)
-    filtered_df = df.loc[mask]
-else:
-    filtered_df = df.copy()
+with st.expander("Data quality details"):
+    st.write("Missing or unparseable numeric values in the selected source observations:")
+    st.json(missing_numeric_counts(selected))
+    st.write("The source is aggregate and does not contain country of origin, state, age, gender, individual identifiers, or cohort-level journey data.")
 
-# Mock Multi-selects for columns that don't exist
-mock_countries = ["Honduras", "Guatemala", "El Salvador", "Mexico", "Other"]
-mock_states = ["Texas", "California", "Florida", "New York", "Arizona"]
+with st.expander("Metric definitions and interpretation"):
+    st.markdown("""
+    - **Apprehensions, transfers, and discharges:** reported daily flow counts.
+    - **CBP custody and HHS care:** reported population snapshots.
+    - **Observed-period totals:** sums over available reporting rows only.
+    - **Missing calendar dates:** dates absent from the source; not zero-valued observations.
 
-country = st.sidebar.multiselect("Country of Origin", options=mock_countries, default=[])
-state = st.sidebar.multiselect("US State", options=mock_states, default=[])
+    Same-day ratios between flows at different stages are not cohort conversion or placement-success rates. Exact length of stay, individual transition efficiency, and causal policy effects cannot be estimated from these aggregate observations alone.
+    """)
 
-st.sidebar.info("Country and State filters are present but not applied to the data, as the dataset does not contain these demographic columns.")
-
-# KPIs
-st.subheader("Key Performance Indicators")
-
-col1, col2, col3, col4 = st.columns(4)
-
-total_children = filtered_df['Children apprehended and placed in CBP custody*'].sum()
-date_range_str = f"{start_date} to {end_date}" if len(date_range) == 2 else "All Time"
-
-col1.metric("Total Children Apprehended", f"{total_children:,.0f}")
-col2.metric("Date Range of Data", date_range_str)
-col3.metric("Top Country of Origin", "N/A (No Data)")
-col4.metric("Most Common Placement State", "N/A (No Data)")
-
-# Charts
-st.subheader("Visualizations")
-
-# 1. Line chart — intake trend over time
-st.markdown("#### Intake Trend Over Time")
-fig1 = px.line(filtered_df, x='Date', y='Children apprehended and placed in CBP custody*',
-               title='Apprehensions Over Time', template='plotly_dark')
-st.plotly_chart(fig1, use_container_width=True)
-
-# 2. Bar chart — top 15 countries of origin
-st.markdown("#### Top 15 Countries of Origin")
-st.info("Chart skipped gracefully: The dataset does not contain country of origin data.")
-
-# 3. Choropleth or bar chart — distribution by US state
-st.markdown("#### Geographic Distribution by US State")
-st.info("Chart skipped gracefully: The dataset does not contain US state distribution data.")
-
-# 4. Pie or bar chart — age group or gender breakdown
-st.markdown("#### Age Group and Gender Breakdown")
-st.info("Chart skipped gracefully: The dataset does not contain age or gender data.")
-
-# 5. One additional chart based on what the data supports
-st.markdown("#### Children in CBP vs HHS Care Over Time")
-fig_add = go.Figure()
-fig_add.add_trace(go.Scatter(x=filtered_df['Date'], y=filtered_df['Children in CBP custody'],
-                             mode='lines', name='CBP Custody'))
-fig_add.add_trace(go.Scatter(x=filtered_df['Date'], y=filtered_df['Children in HHS Care'],
-                             mode='lines', name='HHS Care'))
-fig_add.update_layout(title="Custody Populations Over Time", template='plotly_dark',
-                      xaxis_title="Date", yaxis_title="Number of Children")
-st.plotly_chart(fig_add, use_container_width=True)
-
-# 6. Another additional chart to replace the missing ones
-st.markdown("#### Transfers vs Discharges")
-fig_add2 = go.Figure()
-fig_add2.add_trace(go.Bar(x=filtered_df['Date'], y=filtered_df['Children transferred out of CBP custody'],
-                          name='Transferred out of CBP'))
-fig_add2.add_trace(go.Bar(x=filtered_df['Date'], y=filtered_df['Children discharged from HHS Care'],
-                          name='Discharged from HHS'))
-fig_add2.update_layout(title="Daily Transfers and Discharges", barmode='group', template='plotly_dark',
-                       xaxis_title="Date", yaxis_title="Number of Children")
-st.plotly_chart(fig_add2, use_container_width=True)
+st.caption("Research use only. Interpret operational changes alongside source definitions, reporting cadence, and independent program context.")
