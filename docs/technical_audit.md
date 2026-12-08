@@ -60,3 +60,14 @@ The PDF is present in the repository, but the connected GitHub file reader retur
 ## Not yet claimed
 
 No model has been trained. No KPI has been certified as a true efficiency or effectiveness measure. No policy recommendation has been validated causally. The current branch is a first remediation pass and requires test execution plus owner review before merge.
+
+
+## Follow-up implementation update (December 2026)
+
+The first remediation pass has since added automated tests and a GitHub Actions workflow. A second implementation pass adds `src/analytics.py` with monthly reported-flow/snapshot summaries and a past-only rolling median/MAD anomaly screen, plus `scripts/build_analytics.py` to regenerate fresh outputs from the canonical root CSV. The Streamlit dashboard now displays monthly summaries and candidate anomalies; the methodology is documented in `docs/analytics_methodology.md`.
+
+Monthly coverage is calculated from the first through last observed date within each month, not assumed to cover the entire calendar month. Monthly flow totals include reported rows only. The anomaly window is 30 prior reported observations (minimum 10), not 30 calendar days. Flags are for review and are not validated incident classifications.
+
+A focused local validation of the analytics functions passed seven assertions, including coverage, empty input, prior-only anomaly detection, and parameter validation. GitHub Actions run #22 for the latest analytics commit was observed in progress at the time of this update; its final result must be checked before merge. The application has not yet been launched in a browser, and the full real-data builder output has not yet been inspected.
+
+Forecasting remains intentionally deferred pending a defensible treatment of irregular reporting cadence and chronological evaluation design.
