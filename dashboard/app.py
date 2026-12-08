@@ -39,17 +39,20 @@ if selected.empty:
     st.warning("No observations are available for the selected date range.")
     st.stop()
 
-summary = summarize_period(selected)
+summary = summarize_period(selected, start=start, end=end)
+
+def display_count(value):
+    return f"{value:,.0f}" if value is not None else "N/A"
 st.subheader("Observed reporting coverage")
 c1,c2,c3,c4 = st.columns(4)
 c1.metric("Reported observations", f"{summary['reporting_days']:,}")
 c2.metric("Calendar days in range", f"{summary['calendar_days']:,}")
 c3.metric("Unreported calendar days", f"{summary['missing_calendar_days']:,}")
-c4.metric("Apprehensions (reported days)", f"{summary['apprehended_sum']:,}")
+c4.metric("Apprehensions (reported days)", display_count(summary["apprehended_sum"]))
 st.caption("Flow totals are sums across reported observations only; they are not estimates for dates with no report.")
 c1,c2,c3 = st.columns(3)
-c1.metric("Transfers (reported days)", f"{summary['transferred_sum']:,}")
-c2.metric("Discharges (reported days)", f"{summary['discharged_sum']:,}")
+c1.metric("Transfers (reported days)", display_count(summary["transferred_sum"]))
+c2.metric("Discharges (reported days)", display_count(summary["discharged_sum"]))
 c3.metric("Peak HHS care snapshot", f"{summary['peak_hhs_care']:,.0f}" if summary["peak_hhs_care"] is not None else "N/A")
 
 st.subheader("Reported daily measures")
@@ -82,7 +85,7 @@ else:
     st.dataframe(candidates, hide_index=True, use_container_width=True)
 
 st.subheader("Reporting gaps")
-calendar = complete_daily_calendar(selected)
+calendar = complete_daily_calendar(selected, start=start, end=end)
 gaps = calendar.loc[calendar["apprehended"].isna(), ["date"]]
 st.write(f"There are **{len(gaps):,}** unreported calendar dates in the selected range. Missing observations are retained as missing; they are not treated as zero activity.")
 if not gaps.empty:
