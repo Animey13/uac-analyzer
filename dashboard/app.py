@@ -15,6 +15,8 @@ st.set_page_config(page_title="UAC Program Analytics", page_icon="🏛️", layo
 st.title("UAC Program Analytics")
 st.caption("Descriptive analysis of aggregate CBP and HHS reporting observations. This dashboard does not track individual children or cohorts.")
 
+st.caption("Historical repository snapshot; not a live data feed. The latest date available is shown below.")
+
 @st.cache_data
 def get_data():
     return load_uac_data(ROOT / "HHS_Unaccompanied_Alien_Children_Program.csv")
@@ -24,6 +26,8 @@ try:
 except (FileNotFoundError, ValueError, KeyError) as exc:
     st.error(f"Unable to load or validate the source dataset: {exc}")
     st.stop()
+
+st.info(f"Repository data snapshot through **{df.date.max().date()}**. For newer figures, consult the [official HHS dataset](https://healthdata.gov/National/HHS-Unaccompanied-Alien-Children-Program/ehpz-xc9n/data).")
 
 min_date, max_date = df.date.min().date(), df.date.max().date()
 date_range = st.sidebar.date_input("Reporting date range", value=(min_date, max_date), min_value=min_date, max_value=max_date)
