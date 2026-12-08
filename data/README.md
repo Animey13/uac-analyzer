@@ -1,14 +1,32 @@
-# Data Dictionary
+# Data dictionary and provenance
 
-This document describes the structure and schema of the `HHS_Unaccompanied_Alien_Children_Program.csv` file.
+## Canonical source
 
-| Column Name | Description | Data Type | Example Values | Missing Data Notes |
-| :--- | :--- | :--- | :--- | :--- |
-| **Date** | The reporting date for the aggregate counts. | `string` (Date format) | `December 21, 2025` | Significant missing data (450 rows empty). Used as primary index for time-series analysis. |
-| **Children apprehended and placed in CBP custody\*** | The number of children taken into border patrol custody on the given date. | `float64` | `6.0`, `11.0` | 450 rows missing. Missing matching the empty dates. |
-| **Children in CBP custody** | The total running count of children currently held in CBP facilities. | `float64` | `18.0`, `50.0` | 450 rows missing. |
-| **Children transferred out of CBP custody** | The number of children transferred from CBP custody to HHS care on the given date. | `float64` | `11.0`, `6.0` | 450 rows missing. |
-| **Children in HHS Care** | The total running count of children currently in HHS care facilities. | `string` (Numbers with commas, e.g. "2,484") | `"2,484"`, `"2,472"` | 450 rows missing. Requires data cleaning to parse as numerical float. |
-| **Children discharged from HHS Care** | The number of children discharged from HHS care (usually placed with sponsors) on the given date. | `float64` | `14.0`, `16.0` | 450 rows missing. |
+The dashboard reads HHS_Unaccompanied_Alien_Children_Program.csv from the repository root. The duplicate copy under this directory should be treated as a mirror, not an independent dataset. Keep one canonical source in future data updates and record the source URL, retrieval date, and file checksum.
 
-**Note**: The raw dataset contains many blank rows (450) appended to the bottom of the active data. There are no demographic columns such as country of origin, US state distribution, age, or gender breakdowns.
+The currently reviewed source contains 720 populated observations from 2023-01-12 through 2025-12-21. Reporting is irregular: 161 adjacent date intervals exceed one calendar day. An absent date is an unreported observation, not evidence of zero activity.
+
+## Fields
+
+| Source field | Normalized field | Meaning |
+|---|---|---|
+| Date | date | Reporting date |
+| Children apprehended and placed in CBP custody* | apprehended | Reported daily apprehension/intake flow |
+| Children in CBP custody | cbp_custody | CBP custody population snapshot |
+| Children transferred out of CBP custody | transferred | Reported daily transfer flow |
+| Children in HHS Care | hhs_care | HHS care population snapshot |
+| Children discharged from HHS Care | discharged | Reported daily discharge flow |
+
+Counts are parsed as numeric values after removing thousands separators. Missing numeric values remain null. Invalid dates, duplicate dates, and negative counts are rejected by the loader.
+
+## Important interpretation limits
+
+- The dataset is aggregate; it contains no person-level identifiers or cohort tracking.
+- It contains no country, state, age, or gender fields.
+- Same-day transfer/apprehension or discharge/HHS-population ratios are descriptive proxies only, not cohort transition probabilities or verified efficiency measures.
+- A valid stage-specific stock balance requires alignment between flow definitions, snapshot dates, and reporting intervals. Do not call apprehended minus discharged a backlog measure.
+- Rolling 30-observation calculations are not necessarily 30-calendar-day calculations when reporting dates are irregular.
+
+## Derived files
+
+cleaned_uac.csv, uac_with_kpis.csv, anomalies.csv, monthly_trends.csv, and top_bottleneck_periods.csv are historical derived artifacts. Their full reproducible generation pipeline is not currently available in the reviewed repository. Do not treat them as canonical until their transformations and formulas have been independently reproduced and validated. top_bottleneck_periods.csv is currently empty.
