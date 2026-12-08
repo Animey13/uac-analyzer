@@ -1,46 +1,50 @@
-# UAC Program Analytics Dashboard
+# UAC Program Analytics
 
-[![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://streamlit.io/cloud)
+A Streamlit dashboard and reproducible analytics pipeline for descriptive analysis of aggregate operational observations from the U.S. Unaccompanied Alien Children (UAC) program.
 
-## Overview
-This complete end-to-end data analytics project, named **uac-analytics**, evaluates the operational flow of the HHS Unaccompanied Alien Children (UAC) Program. It analyzes how children progress through the care pipeline—from initial apprehension by CBP, into HHS care, and ultimately to sponsor placement. By extracting key performance metrics from historical flow data, this project surfaces crucial insights into process bottlenecks and system load, aiding stakeholders in optimizing child welfare outcomes.
+## Capabilities
+- Validates the aggregate source CSV and preserves missing values.
+- Visualizes reported apprehensions, transfers, discharges, and custody snapshots.
+- Separates reported flow totals from population snapshots and reporting coverage.
+- Builds monthly summaries with explicit observed-day coverage.
+- Screens unusual values with a documented, past-only rolling median/MAD heuristic.
+- Includes automated tests and GitHub Actions CI.
 
-## Screenshots
-*(Placeholder for dashboard screenshots)*
-![Dashboard Screenshot 1](#)
-![Dashboard Screenshot 2](#)
+## Scope and limitations
+This is a descriptive analytics project, **not an individual-level tracking or deployed ML system**. The data has no individual identifiers, cohort histories, demographic fields, or geographic breakdowns. It cannot support individual risk scoring, exact length-of-stay estimates, cohort conversion rates, or causal claims.
 
-## Key Findings
-* **Intake and Apprehension Load**: A total of 67,337 children were apprehended and placed into CBP custody between Jan 2023 and Dec 2025.
-* **Discharge Efficiency**: The system successfully discharged 124,853 children from HHS care over this time span, outpacing intake likely due to clearing historical backlogs.
-* **HHS Capacity Management**: The number of children actively in HHS care varied considerably, reaching a maximum of 9,988 children at peak load.
-* **Data Limitations**: The dataset provides aggregate custody counts but lacks specific demographic (age, gender, origin) and geographic placement data.
+Missing dates are not zero-activity dates. Monthly flow sums cover reported observations only; snapshot means are not time-weighted. Anomaly flags are candidates for manual review, not proof of operational failure. The anomaly window counts prior reported observations, not calendar days.
 
-## Installation & Usage
-To run the dashboard locally:
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/Animey13/uac-analyzer.git
-   cd uac-analyzer
-   ```
-2. Install the required dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
-3. Run the Streamlit dashboard:
-   ```bash
-   streamlit run dashboard/app.py
-   ```
+## Repository layout
+- `dashboard/app.py` — Streamlit dashboard
+- `src/data.py` — source loading and validation
+- `src/metrics.py` — descriptive period summaries
+- `src/analytics.py` — monthly summaries and anomaly screening
+- `scripts/build_analytics.py` — reproducible output builder
+- `tests/` — automated tests
+- `docs/analytics_methodology.md` — formulas and limitations
+- `docs/technical_audit.md` — original audit findings
 
-## Deploy to Streamlit Cloud
-To deploy this app publicly for free:
-1. Push this repository to your GitHub account.
-2. Go to [share.streamlit.io](https://share.streamlit.io/) and log in with GitHub.
-3. Click "New app", select your repository, branch, and set the main file path to `dashboard/app.py`.
-4. Click "Deploy"!
+## Setup
+```bash
+python -m venv .venv
+source .venv/bin/activate  # Windows: .venv\\Scripts\\activate
+python -m pip install -r requirements.txt
+streamlit run dashboard/app.py
+```
 
-## Data Dictionary
-For detailed information about the dataset schema, columns, and data types, please refer to the [Data Dictionary](data/README.md).
+Run tests with `pytest -q`. Rebuild analytics outputs with `python scripts/build_analytics.py`; outputs are written to `reports/generated/` and rebuilt from the canonical root CSV. Each run also writes `run_metadata.json` with the source-file SHA-256, observation coverage, output counts, and anomaly-screening parameters. The GitHub Actions workflow also runs this builder against the committed source data after the unit tests.
 
-## License
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+For exploratory work, install the optional notebook dependencies with `python -m pip install -r requirements-notebook.txt`, then open `notebooks/01_eda.ipynb` in Jupyter from either the repository root or the `notebooks/` directory. The notebook uses the same validated loader and analytics modules as the dashboard.
+
+## Data provenance
+See [data/README.md](data/README.md). Before refreshing the source, record its original URL, retrieval date, and checksum; do not silently combine source vintages.
+
+## Deployment
+
+The Streamlit app entry point is `dashboard/app.py`. For Streamlit Community Cloud, select this repository, choose the `audit/uac-analyzer-remediation` branch for a preview deployment, set the main file path to `dashboard/app.py`, and use `requirements.txt` for dependencies. The repository does not require secrets for its current local-data workflow. A deployment has not yet been created or runtime-verified.
+
+## Forecasting
+Forecasting is intentionally deferred. Irregular reporting cadence and missing dates must be addressed before selecting a target and evaluation design. Any future forecast should be compared with simple baselines using chronological rolling-origin evaluation.
+
+See [LICENSE](LICENSE).

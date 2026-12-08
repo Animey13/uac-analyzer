@@ -1,14 +1,42 @@
-# Data Dictionary
+# Data dictionary and provenance
 
-This document describes the structure and schema of the `HHS_Unaccompanied_Alien_Children_Program.csv` file.
+## Canonical source and provenance
 
-| Column Name | Description | Data Type | Example Values | Missing Data Notes |
-| :--- | :--- | :--- | :--- | :--- |
-| **Date** | The reporting date for the aggregate counts. | `string` (Date format) | `December 21, 2025` | Significant missing data (450 rows empty). Used as primary index for time-series analysis. |
-| **Children apprehended and placed in CBP custody\*** | The number of children taken into border patrol custody on the given date. | `float64` | `6.0`, `11.0` | 450 rows missing. Missing matching the empty dates. |
-| **Children in CBP custody** | The total running count of children currently held in CBP facilities. | `float64` | `18.0`, `50.0` | 450 rows missing. |
-| **Children transferred out of CBP custody** | The number of children transferred from CBP custody to HHS care on the given date. | `float64` | `11.0`, `6.0` | 450 rows missing. |
-| **Children in HHS Care** | The total running count of children currently in HHS care facilities. | `string` (Numbers with commas, e.g. "2,484") | `"2,484"`, `"2,472"` | 450 rows missing. Requires data cleaning to parse as numerical float. |
-| **Children discharged from HHS Care** | The number of children discharged from HHS care (usually placed with sponsors) on the given date. | `float64` | `14.0`, `16.0` | 450 rows missing. |
+The dashboard reads HHS_Unaccompanied_Alien_Children_Program.csv from the repository root. The duplicate copy under this directory should be treated as a mirror, not an independent dataset.
 
-**Note**: The raw dataset contains many blank rows (450) appended to the bottom of the active data. There are no demographic columns such as country of origin, US state distribution, age, or gender breakdowns.
+- **Publisher:** U.S. Department of Health and Human Services (HHS), Office of Refugee Resettlement (ORR)
+- **Official dataset page:** https://healthdata.gov/National/HHS-Unaccompanied-Alien-Children-Program/ehpz-xc9n/data
+- **Repository snapshot coverage:** 2023-01-12 through 2025-12-21
+- **Snapshot retrieval date:** not recorded in the repository; do not invent one
+- **Refresh policy:** before replacing the snapshot, record the download date, source page's last-updated date, and SHA-256 checksum; preserve the prior version or record the change in Git
+
+The official dataset is updated independently of this repository snapshot. The project currently analyzes the committed historical snapshot, not a live feed. The duplicate copy under data/ should be treated as a mirror, not an independent dataset.
+
+The currently reviewed CSV has 1,170 physical data rows: 720 populated observations and 450 completely empty trailing rows. The loader discards only those fully empty rows; partially populated records with missing dates still fail validation. The resulting 720 observations span 2023-01-12 through 2025-12-21. Reporting is irregular: 161 adjacent date intervals exceed one calendar day. An absent date is an unreported observation, not evidence of zero activity.
+
+## Fields
+
+| Source field | Normalized field | Meaning |
+|---|---|---|
+| Date | date | Reporting date |
+| Children apprehended and placed in CBP custody* | apprehended | Reported daily apprehension/intake flow |
+| Children in CBP custody | cbp_custody | CBP custody population snapshot |
+| Children transferred out of CBP custody | transferred | Reported daily transfer flow |
+| Children in HHS Care | hhs_care | HHS care population snapshot |
+| Children discharged from HHS Care | discharged | Reported daily discharge flow |
+
+Counts are parsed as numeric values after removing thousands separators. Missing numeric values remain null. Invalid dates, duplicate dates, and negative counts are rejected by the loader.
+
+## Important interpretation limits
+
+- The dataset is aggregate; it contains no person-level identifiers or cohort tracking.
+- It contains no country, state, age, or gender fields.
+- Same-day transfer/apprehension or discharge/HHS-population ratios are descriptive proxies only, not cohort transition probabilities or verified efficiency measures.
+- A valid stage-specific stock balance requires alignment between flow definitions, snapshot dates, and reporting intervals. Do not call apprehended minus discharged a backlog measure.
+- Rolling 30-observation calculations are not necessarily 30-calendar-day calculations when reporting dates are irregular.
+
+## Legacy KPI artifacts
+
+Historical files such as cleaned_uac.csv, uac_with_kpis.csv, anomalies.csv, and monthly_trends.csv are retained as legacy artifacts and are not inputs to the current dashboard or analytics pipeline. Their original transformations have not been independently reproduced, so do not use them as validated outputs.
+
+A sample-row arithmetic check exposes important interpretation problems in the legacy fields: the transfer efficiency ratio is capped at 1 even where transfers exceed same-day apprehensions; the discharge effectiveness index divides daily discharges by an HHS population snapshot; the backlog accumulation field equals apprehensions minus discharges, which crosses process stages; and pipeline throughput combines flows and a population snapshot. These are not valid cohort conversion, placement effectiveness, stage backlog, or system throughput measures. The outcome stability score also lacks a defensible documented definition. The current dashboard deliberately excludes these legacy KPIs. The reproducible builder now writes fresh monthly_summary.csv and anomaly_candidates.csv files to reports/generated/ when `python scripts/build_analytics.py` is run. These outputs are intentionally ignored by Git so they can be regenerated from the canonical source.
