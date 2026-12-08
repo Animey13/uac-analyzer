@@ -56,12 +56,13 @@ c2.metric("Discharges (reported days)", display_count(summary["discharged_sum"])
 c3.metric("Peak HHS care snapshot", f"{summary['peak_hhs_care']:,.0f}" if summary["peak_hhs_care"] is not None else "N/A")
 
 st.subheader("Reported daily measures")
-chart_data = selected.melt(id_vars="date", value_vars=["apprehended", "transferred", "discharged"], var_name="measure", value_name="children")
+calendar_data = complete_daily_calendar(selected, start=start, end=end)
+chart_data = calendar_data.melt(id_vars="date", value_vars=["apprehended", "transferred", "discharged"], var_name="measure", value_name="children")
 fig = px.line(chart_data, x="date", y="children", color="measure", markers=True, title="Daily flows on reported dates")
 st.plotly_chart(fig, use_container_width=True)
 
 st.subheader("Custody population snapshots")
-stock_data = selected.melt(id_vars="date", value_vars=["cbp_custody", "hhs_care"], var_name="measure", value_name="children")
+stock_data = calendar_data.melt(id_vars="date", value_vars=["cbp_custody", "hhs_care"], var_name="measure", value_name="children")
 fig2 = px.line(stock_data, x="date", y="children", color="measure", markers=True, title="CBP custody and HHS care snapshots")
 st.plotly_chart(fig2, use_container_width=True)
 
@@ -85,8 +86,9 @@ else:
     st.dataframe(candidates, hide_index=True, use_container_width=True)
 
 st.subheader("Reporting gaps")
-calendar = complete_daily_calendar(selected, start=start, end=end)
-gaps = calendar.loc[calendar["apprehended"].isna(), ["date"]]
+calendar = calendar_data
+reported_dates = selected["date"].dt.normalize()
+gaps = calendar.loc[~calendar["date"].isin(reported_dates), ["date"]]
 st.write(f"There are **{len(gaps):,}** unreported calendar dates in the selected range. Missing observations are retained as missing; they are not treated as zero activity.")
 if not gaps.empty:
     st.dataframe(gaps, hide_index=True, use_container_width=True)
