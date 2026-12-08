@@ -33,10 +33,16 @@ python -m pip install -r requirements.txt
 streamlit run dashboard/app.py
 ```
 
-Run tests with `pytest -q`. Rebuild analytics outputs with `python scripts/build_analytics.py`; outputs are written to `reports/generated/` and rebuilt from the canonical root CSV.
+Run tests with `pytest -q`. Rebuild analytics outputs with `python scripts/build_analytics.py`; outputs are written to `reports/generated/` and rebuilt from the canonical root CSV. The GitHub Actions workflow also runs this builder against the committed source data after the unit tests.
+
+For exploratory work, open `notebooks/01_eda.ipynb` in Jupyter from either the repository root or the `notebooks/` directory. The notebook uses the same validated loader and analytics modules as the dashboard.
 
 ## Data provenance
 See [data/README.md](data/README.md). Before refreshing the source, record its original URL, retrieval date, and checksum; do not silently combine source vintages.
+
+## Deployment
+
+The Streamlit app entry point is `dashboard/app.py`. For Streamlit Community Cloud, select this repository, choose the `audit/uac-analyzer-remediation` branch for a preview deployment, set the main file path to `dashboard/app.py`, and use `requirements.txt` for dependencies. The repository does not require secrets for its current local-data workflow. A deployment has not yet been created or runtime-verified.
 
 ## Forecasting
 Forecasting is intentionally deferred. Irregular reporting cadence and missing dates must be addressed before selecting a target and evaluation design. Any future forecast should be compared with simple baselines using chronological rolling-origin evaluation.
