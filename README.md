@@ -1,46 +1,53 @@
-# UAC Program Analytics Dashboard
+# UAC Program Analytics
 
-[![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://streamlit.io/cloud)
+A Streamlit dashboard for descriptive analysis of aggregate operational observations from the U.S. Unaccompanied Alien Children (UAC) program.
 
-## Overview
-This complete end-to-end data analytics project, named **uac-analytics**, evaluates the operational flow of the HHS Unaccompanied Alien Children (UAC) Program. It analyzes how children progress through the care pipeline—from initial apprehension by CBP, into HHS care, and ultimately to sponsor placement. By extracting key performance metrics from historical flow data, this project surfaces crucial insights into process bottlenecks and system load, aiding stakeholders in optimizing child welfare outcomes.
+## What this project currently does
 
-## Screenshots
-*(Placeholder for dashboard screenshots)*
-![Dashboard Screenshot 1](#)
-![Dashboard Screenshot 2](#)
+- Loads and validates the aggregate source CSV.
+- Visualizes reported apprehension, transfer, discharge, CBP custody, and HHS care measures.
+- Reports observed-period totals and makes missing reporting dates visible.
+- Preserves missing observations instead of silently treating them as zero.
 
-## Key Findings
-* **Intake and Apprehension Load**: A total of 67,337 children were apprehended and placed into CBP custody between Jan 2023 and Dec 2025.
-* **Discharge Efficiency**: The system successfully discharged 124,853 children from HHS care over this time span, outpacing intake likely due to clearing historical backlogs.
-* **HHS Capacity Management**: The number of children actively in HHS care varied considerably, reaching a maximum of 9,988 children at peak load.
-* **Data Limitations**: The dataset provides aggregate custody counts but lacks specific demographic (age, gender, origin) and geographic placement data.
+## Important scope limits
 
-## Installation & Usage
-To run the dashboard locally:
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/Animey13/uac-analyzer.git
-   cd uac-analyzer
-   ```
-2. Install the required dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
-3. Run the Streamlit dashboard:
-   ```bash
-   streamlit run dashboard/app.py
-   ```
+This is a descriptive analytics prototype, **not a deployed machine-learning system**. The supplied dataset is aggregate and does not include individual child records, demographics, cohort identifiers, or complete journey histories. It therefore cannot support individual risk scoring, individual placement prediction, exact length-of-stay estimates, or cohort conversion rates. Country/state/age/gender breakdowns are unavailable because those variables are absent.
 
-## Deploy to Streamlit Cloud
-To deploy this app publicly for free:
-1. Push this repository to your GitHub account.
-2. Go to [share.streamlit.io](https://share.streamlit.io/) and log in with GitHub.
-3. Click "New app", select your repository, branch, and set the main file path to `dashboard/app.py`.
-4. Click "Deploy"!
+Same-day ratios across apprehensions, transfers, and discharges must not be interpreted as true efficiency or placement-success probabilities. Transfers and discharges can relate to people who entered the preceding stage on earlier dates.
 
-## Data Dictionary
-For detailed information about the dataset schema, columns, and data types, please refer to the [Data Dictionary](data/README.md).
+## Repository layout
+
+- dashboard/app.py — Streamlit application
+- src/data.py — source loading, validation, and calendar-gap handling
+- src/metrics.py — descriptive summaries
+- data/ — source copies and derived historical artifacts
+- notebooks/ — exploratory analysis
+- tests/ — automated data and metric tests
+- docs/technical_audit.md — audit findings and remediation notes
+
+## Setup
+
+```bash
+python -m venv .venv
+source .venv/bin/activate  # Windows: .venv\\Scripts\\activate
+python -m pip install -r requirements.txt
+streamlit run dashboard/app.py
+```
+
+Run tests:
+
+```bash
+pytest -q
+```
+
+## Data
+
+The canonical input used by the dashboard is HHS_Unaccompanied_Alien_Children_Program.csv at the repository root. See data/README.md for field definitions and limitations. The dashboard fails loudly for invalid dates, duplicate dates, missing required columns, or negative counts. Missing numeric values remain missing.
+
+## Research status
+
+No forecasting model or validated ML pipeline is currently included. Aggregate time-series forecasting could be explored only after establishing the source reporting cadence, documenting missingness, and evaluating against chronological holdouts and simple baselines. No model should be described as trained until code, metrics, and reproducible artifacts are present.
 
 ## License
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+See LICENSE.
