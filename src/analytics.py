@@ -21,7 +21,7 @@ def build_monthly_summary(df: pd.DataFrame) -> pd.DataFrame:
     work["month"] = work.date.dt.to_period("M")
     rows = []
     for month, group in work.groupby("month", sort=True):
-        lo, hi = max(first, month.start_time.normalize()), min(last, month.end_time.normalize())
+        lo, hi = group["date"].min().normalize(), group["date"].max().normalize()
         days = int((hi - lo).days + 1)
         row = {"month": str(month), "reported_observations": int(group.date.nunique()),
                "calendar_days_in_observed_span": days,
