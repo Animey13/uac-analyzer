@@ -4,7 +4,7 @@
 
 The dashboard reads HHS_Unaccompanied_Alien_Children_Program.csv from the repository root. The duplicate copy under this directory should be treated as a mirror, not an independent dataset. Keep one canonical source in future data updates and record the source URL, retrieval date, and file checksum.
 
-The currently reviewed source contains 720 populated observations from 2023-01-12 through 2025-12-21. Reporting is irregular: 161 adjacent date intervals exceed one calendar day. An absent date is an unreported observation, not evidence of zero activity.
+The currently reviewed CSV has 1,170 physical data rows: 720 populated observations and 450 completely empty trailing rows. The loader discards only those fully empty rows; partially populated records with missing dates still fail validation. The resulting 720 observations span 2023-01-12 through 2025-12-21. Reporting is irregular: 161 adjacent date intervals exceed one calendar day. An absent date is an unreported observation, not evidence of zero activity.
 
 ## Fields
 
