@@ -23,4 +23,12 @@ jobs:
       - name: Run tests
         run: pytest -q
       - name: Run analytics against the canonical source dataset
-        run: python scripts/build_analytics.py --output-dir /tmp/uac-analytics-output && test -s /tmp/uac-analytics-output/monthly_summary.csv && test -f /tmp/uac-analytics-output/anomaly_candidates.csv
+        run: python scripts/build_analytics.py --output-dir /tmp/uac-analytics-output && test -s /tmp/uac-analytics-output/monthly_summary.csv && test -f /tmp/uac-analytics-output/anomaly_candidates.csv && test -s /tmp/uac-analytics-output/run_metadata.json
+
+      - name: Upload reproducible analytics outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: uac-analytics-output
+          path: /tmp/uac-analytics-output/
+          if-no-files-found: error
+          retention-days: 14
