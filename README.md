@@ -35,7 +35,7 @@ streamlit run dashboard/app.py
 
 Run tests with `pytest -q`. Rebuild analytics outputs with `python scripts/build_analytics.py`; outputs are written to `reports/generated/` and rebuilt from the canonical root CSV. Each run also writes `run_metadata.json` with the source-file SHA-256, observation coverage, output counts, and anomaly-screening parameters. The GitHub Actions workflow also runs this builder against the committed source data after the unit tests.
 
-For exploratory work, open `notebooks/01_eda.ipynb` in Jupyter from either the repository root or the `notebooks/` directory. The notebook uses the same validated loader and analytics modules as the dashboard.
+For exploratory work, install the optional notebook dependencies with `python -m pip install -r requirements-notebook.txt`, then open `notebooks/01_eda.ipynb` in Jupyter from either the repository root or the `notebooks/` directory. The notebook uses the same validated loader and analytics modules as the dashboard.
 
 ## Data provenance
 See [data/README.md](data/README.md). Before refreshing the source, record its original URL, retrieval date, and checksum; do not silently combine source vintages.
